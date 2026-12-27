@@ -1,0 +1,75 @@
+<resources>
+    <string name="app_name">ProxyNet</string>
+    <string name="made_by">Developed by Kevin Kamau</string>
+
+    <!-- Dashboard -->
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_stats">Statistics</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_about">About</string>
+
+    <string name="section_ip_title">Your Device</string>
+    <string name="label_ip">Wi-Fi IP Address</string>
+    <string name="label_port">Proxy Port</string>
+    <string name="label_endpoint">Share this endpoint</string>
+    <string name="protocols">SOCKS5 + HTTP CONNECT</string>
+
+    <string name="section_status_title">Proxy Status</string>
+    <string name="status_running">Active</string>
+    <string name="status_stopped">Inactive</string>
+    <string name="btn_start">Start Proxy</string>
+    <string name="btn_stop">Stop Proxy</string>
+
+    <string name="section_stats_title">Live Stats</string>
+    <string name="stat_total">Total Data</string>
+    <string name="stat_upload">Upload</string>
+    <string name="stat_download">Download</string>
+    <string name="stat_clients">Connected Clients</string>
+
+    <!-- Settings -->
+    <string name="section_settings_title">Proxy Settings</string>
+    <string name="btn_save">Save Changes</string>
+    <string name="msg_settings_saved">Settings saved</string>
+
+    <!-- Auth -->
+    <string name="title_auth">Authentication</string>
+    <string name="msg_auth_required">Set credentials to secure your proxy</string>
+    <string name="hint_username">Username</string>
+    <string name="hint_password">Password</string>
+    <string name="chk_enable_auth">Enable authentication</string>
+    <string name="btn_apply">Apply</string>
+    <string name="btn_cancel">Cancel</string>
+
+    <!-- Logs -->
+    <string name="section_logs_title">Event Logs</string>
+    <string name="btn_clear_all">Clear All</string>
+    <string name="log_no_events">No events recorded yet</string>
+    <string name="logs_scroll_hint">Logs update automatically while proxy is running. Scroll to view history.</string>
+
+    <!-- Stats -->
+    <string name="stat_bytes_sent">Bytes Sent</string>
+    <string name="stat_bytes_received">Bytes Received</string>
+    <string name="label_clients_connected">Clients Connected</string>
+    <string name="graph_title">Data Usage Over Time</string>
+
+    <!-- Rate -->
+    <string name="section_rate_title">Live Rate</string>
+    <string name="rate_upload">Upload</string>
+    <string name="rate_download">Download</string>
+
+    <!-- About -->
+    <string name="section_about_title">About ProxyNet</string>
+    <string name="about_what_it_does">What it does:\nProxyNet turns your Android device into a SOCKS5 and HTTP CONNECT proxy server. Other devices on the same Wi-Fi network can route their internet traffic through your phone by connecting to your device IP address and the configured proxy port.</string>
+    <string name="about_how_to_use">How to use:\n1. Make sure your phone is connected to Wi-Fi.\n2. Tap the green FAB button to start the proxy.\n3. Note the endpoint shown (e.g., 192.168.1.50:8080).\n4. On another device (laptop, tablet, phone), configure its proxy settings to use SOCKS5 or HTTP CONNECT pointing to that endpoint.\n5. If authentication is enabled, enter the username and password you set.\n6. View live stats, connected clients, and event logs from the tabs above.\n7. Tap the FAB again to stop the proxy.</string>
+    <string name="about_features">Features:\n\u2022 Dual protocol: SOCKS5 and HTTP CONNECT\n\u2022 Username/password authentication\n\u2022 IP access control (allowlist/blocklist)\n\u2022 Live bandwidth stats and rate monitoring\n\u2022 Real-time event log with severity levels\n\u2022 Data usage graph over time\n\u2022 Persistent stats across app restarts</string>
+    <string name="about_permissions">Permissions:\n\u2022 INTERNET \u2013 to create network connections\n\u2022 ACCESS_WIFI_STATE / ACCESS_NETWORK_STATE \u2013 to read your Wi-Fi IP address\n\u2022 FOREGROUND_SERVICE / FOREGROUND_SERVICE_DATA_SYNC \u2013 to keep the proxy running in the background\n\u2022 POST_NOTIFICATIONS \u2013 to show the proxy status notification</string>
+
+    <!-- Generic -->
+    <string name="button_refresh">Refresh</string>
+    <string name="button_clear_logs">Clear Logs</string>
+    <string name="toast_permissions">Permissions required to run the proxy</string>
+    <string name="channel_name">ProxyNet Service</string>
+    <string name="channel_description">Keeps the proxy running in the background</string>
+    <string name="about_ok">OK</string>
+</resources>

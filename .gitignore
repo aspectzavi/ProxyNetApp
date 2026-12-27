@@ -1,0 +1,12 @@
+build/
+*.apk
+*.apk.idsig
+*.keystore
+*.class
+*.dex
+.gen/
+.res_compiled/
+.idea/
+.gradle/
+local.properties
+.DS_Store
