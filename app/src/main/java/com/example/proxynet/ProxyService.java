@@ -106,14 +106,22 @@ public class ProxyService extends Service implements ProxyServer.Listener, Proxy
         }
         if (enable) {
             if (!hasForegroundServicePermission()) {
-                proxyServer.start();
+                boolean started = proxyServer.start();
+                if (!started) {
+                    updateForeground(false);
+                    return;
+                }
                 proxyRunning = true;
                 seriesHandler.post(seriesRecorder);
                 rateHandler.post(rateRecorder);
                 updateForeground(false);
                 return;
             }
-            proxyServer.start();
+            boolean started = proxyServer.start();
+            if (!started) {
+                updateForeground(false);
+                return;
+            }
             proxyRunning = true;
             seriesHandler.post(seriesRecorder);
             rateHandler.post(rateRecorder);

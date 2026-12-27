@@ -110,16 +110,28 @@ public class ProxyServer {
         return blocklistMode ? !listed : listed; // blocklist: deny if listed; allowlist: allow only if listed
     }
 
-    public void start() {
+    public boolean start() {
         if (running) {
-            return;
+            return serverSocket != null;
         }
         running = true;
         acceptThread = new Thread(this::acceptLoop, "ProxyServer-Accept");
         acceptThread.start();
-        if (logListener != null) {
-            logListener.onLog(LogLevel.INFO, null, null, 0, null, "Proxy server starting on port " + port);
+        // Wait briefly for the server socket to bind
+        try {
+            Thread.sleep(300);
+        } catch (InterruptedException ignored) {
         }
+        boolean bound = serverSocket != null;
+        if (!bound) {
+            running = false;
+            if (logListener != null) {
+                logListener.onLog(LogLevel.ERROR, null, null, 0, null, "Failed to start proxy server on port " + port);
+            }
+        } else if (logListener != null) {
+            logListener.onLog(LogLevel.INFO, null, null, 0, null, "Proxy server listening on port " + port);
+        }
+        return bound;
     }
 
     public void stop() {
