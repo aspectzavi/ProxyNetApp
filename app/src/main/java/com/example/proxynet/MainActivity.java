@@ -25,6 +25,7 @@ import android.widget.Toast;
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
@@ -73,7 +74,10 @@ public class MainActivity extends Activity {
     private TextView dashReceived;
     private TextView dashRateSent;
     private TextView dashRateReceived;
-    private TextView dashClients;
+    private TextView dashPackets;
+    private TextView dashConnections;
+    private TextView dashDuration;
+    private TextView dashTopTargets;
     private TextView graphMaxLabel;
     private DataGraphView graphView;
 
@@ -125,7 +129,10 @@ public class MainActivity extends Activity {
         dashReceived = findViewById(R.id.dash_received);
         dashRateSent = findViewById(R.id.dash_rate_sent);
         dashRateReceived = findViewById(R.id.dash_rate_received);
-        dashClients = findViewById(R.id.dash_clients);
+        dashPackets = findViewById(R.id.dash_packets);
+        dashConnections = findViewById(R.id.dash_connections);
+        dashDuration = findViewById(R.id.dash_duration);
+        dashTopTargets = findViewById(R.id.dash_top_targets);
         graphMaxLabel = findViewById(R.id.graph_max_label);
         graphView = findViewById(R.id.graph_view);
 
@@ -254,7 +261,54 @@ public class MainActivity extends Activity {
         dashRateReceived.setText(formatRate(receiveRate));
 
         List<StatsTracker.ClientStatsEntry> clients = StatsTracker.get().getClientStats();
-        dashClients.setText(String.valueOf(clients.size()));
+        if (clients.isEmpty()) {
+            dashPackets.setText("0");
+            dashConnections.setText("0");
+            dashDuration.setText("0s");
+            dashTopTargets.setText("No targets yet");
+            return;
+        }
+
+        // Total packets across all clients
+        long totalPackets = 0;
+        long totalConnections = 0;
+        long totalDuration = 0;
+        for (StatsTracker.ClientStatsEntry c : clients) {
+            totalPackets += c.packetCount;
+            totalConnections += c.connectionCount;
+            totalDuration += c.connectionDurationMs;
+        }
+        dashPackets.setText(String.valueOf(totalPackets));
+        dashConnections.setText(String.valueOf(totalConnections));
+        dashDuration.setText(formatDuration(totalDuration));
+
+        refreshTopTargets(clients);
+    }
+
+    private void refreshTopTargets(List<StatsTracker.ClientStatsEntry> clients) {
+        List<StatsTracker.TargetHostEntry> targets = StatsTracker.get().getTopTargets(5);
+        StringBuilder sb = new StringBuilder();
+        if (targets.isEmpty()) {
+            sb.append("No targets yet");
+        } else {
+            for (int i = 0; i < targets.size(); i++) {
+                StatsTracker.TargetHostEntry t = targets.get(i);
+                sb.append(t.host).append(":").append(t.port)
+                        .append(" (").append(t.accessCount).append("x)");
+                if (i < targets.size() - 1) sb.append("  |  ");
+            }
+        }
+        dashTopTargets.setText(sb.toString());
+    }
+
+    private String formatDuration(long millis) {
+        long seconds = millis / 1000;
+        long minutes = seconds / 60;
+        seconds = seconds % 60;
+        if (minutes > 0) {
+            return minutes + "m " + seconds + "s";
+        }
+        return seconds + "s";
     }
 
     private void refreshStatsScreen() {
@@ -264,12 +318,26 @@ public class MainActivity extends Activity {
             sb.append("No connected clients");
         } else {
             for (StatsTracker.ClientStatsEntry c : clients) {
-                sb.append(c.address)
-                        .append(": sent ")
-                        .append(formatBytes(c.bytesSent))
-                        .append(", received ")
-                        .append(formatBytes(c.bytesReceived))
-                        .append("\n");
+                sb.append("• ").append(c.address).append("\n");
+                sb.append("  Sent: ").append(formatBytes(c.bytesSent))
+                        .append("  Received: ").append(formatBytes(c.bytesReceived))
+                        .append("  Packets: ").append(c.packetCount)
+                        .append("  Connections: ").append(c.connectionCount);
+                if (c.connectionDurationMs > 0) {
+                    sb.append("  Duration: ").append(formatDuration(c.connectionDurationMs));
+                }
+                sb.append("\n");
+                if (c.targetHosts != null && !c.targetHosts.isEmpty()) {
+                    sb.append("  Targets: ");
+                    boolean first = true;
+                    for (Map.Entry<String, Long> e : c.targetHosts.entrySet()) {
+                        if (!first) sb.append(", ");
+                        first = false;
+                        sb.append(e.getKey()).append("(").append(e.getValue()).append("x)");
+                    }
+                    sb.append("\n");
+                }
+                sb.append("\n");
             }
         }
         statsClientsList.setText(sb.toString());
@@ -462,6 +530,21 @@ public class MainActivity extends Activity {
                 String time = timeFormat.format(e.timestamp);
                 String levelColor = e.level.color;
                 String levelLabel = e.level.label;
+                // Build context info
+                StringBuilder ctx = new StringBuilder();
+                if (e.clientIp != null) {
+                    ctx.append(e.clientIp);
+                }
+                if (e.targetHost != null) {
+                    if (ctx.length() > 0) ctx.append(" → ");
+                    ctx.append(e.targetHost);
+                    if (e.targetPort > 0) ctx.append(":").append(e.targetPort);
+                }
+                if (e.protocol != null) {
+                    if (ctx.length() > 0) ctx.append(" [");
+                    ctx.append(e.protocol);
+                    if (ctx.length() > 0) ctx.append("]");
+                }
                 // HTML with colored level tag and message
                 sb.append("<font color='#64748B'>[")
                         .append(time)
@@ -470,8 +553,13 @@ public class MainActivity extends Activity {
                         .append(levelColor)
                         .append("'><b>")
                         .append(levelLabel)
-                        .append("</b></font> ")
-                        .append("<font color='#CBD5E1'>")
+                        .append("</b></font> ");
+                if (ctx.length() > 0) {
+                    sb.append("<font color='#94A3B8'>(")
+                            .append(android.text.Html.escapeHtml(ctx.toString()))
+                            .append(")</font> ");
+                }
+                sb.append("<font color='#CBD5E1'>")
                         .append(android.text.Html.escapeHtml(e.message))
                         .append("</font>\n");
             }

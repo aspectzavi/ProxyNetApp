@@ -25,6 +25,7 @@ import java.util.Base64;
  *   - Socket send/receive buffer tuning (256 KB)
  *   - Read timeouts (watchdog) to kill stalled connections
  *   - IP access control: allowlist / blocklist support
+ *   - Detailed logging with target host/port/protocol context
  *
  * Auto-detects protocol by first byte: 0x05 = SOCKS5, else HTTP CONNECT.
  */
@@ -35,6 +36,7 @@ public class ProxyServer {
         void onStopped();
         void onError(String message);
         void onClientConnected(String clientAddress);
+        void onClientDisconnected(String clientAddress);
     }
 
     public interface BytesListener {
@@ -43,7 +45,7 @@ public class ProxyServer {
     }
 
     public interface LogListener {
-        void onLog(LogLevel level, String message);
+        void onLog(LogLevel level, String clientIp, String targetHost, int targetPort, String protocol, String message);
     }
 
     // ---- Tuning constants ----
@@ -116,7 +118,7 @@ public class ProxyServer {
         acceptThread = new Thread(this::acceptLoop, "ProxyServer-Accept");
         acceptThread.start();
         if (logListener != null) {
-            logListener.onLog(LogLevel.INFO, "Proxy server starting on port " + port);
+            logListener.onLog(LogLevel.INFO, null, null, 0, null, "Proxy server starting on port " + port);
         }
     }
 
@@ -135,7 +137,7 @@ public class ProxyServer {
         } catch (InterruptedException ignored) {
         }
         if (logListener != null) {
-            logListener.onLog(LogLevel.INFO, "Proxy server stopped");
+            logListener.onLog(LogLevel.INFO, null, null, 0, null, "Proxy server stopped");
         }
     }
 
@@ -149,14 +151,16 @@ public class ProxyServer {
                 listener.onStarted(bindAddr.getHostAddress(), port);
             }
             if (logListener != null) {
-                logListener.onLog(LogLevel.INFO, "Proxy server listening on " + bindAddr.getHostAddress() + ":" + port);
+                logListener.onLog(LogLevel.INFO, null, null, 0, null,
+                        "Proxy server listening on " + bindAddr.getHostAddress() + ":" + port);
             }
         } catch (IOException e) {
             if (running && listener != null) {
                 listener.onError("Failed to listen on port " + port + ": " + e.getMessage());
             }
             if (logListener != null) {
-                logListener.onLog(LogLevel.ERROR, "Failed to listen on port " + port + ": " + e.getMessage());
+                logListener.onLog(LogLevel.ERROR, null, null, 0, null,
+                        "Failed to listen on port " + port + ": " + e.getMessage());
             }
             return;
         }
@@ -170,7 +174,7 @@ public class ProxyServer {
                     listener.onError("Socket error: " + e.getMessage());
                 }
                 if (running && logListener != null) {
-                    logListener.onLog(LogLevel.WARN, "Socket error: " + e.getMessage());
+                    logListener.onLog(LogLevel.WARN, null, null, 0, null, "Socket error: " + e.getMessage());
                 }
                 break;
             } catch (IOException e) {
@@ -178,7 +182,7 @@ public class ProxyServer {
                     listener.onError("Accept error: " + e.getMessage());
                 }
                 if (running && logListener != null) {
-                    logListener.onLog(LogLevel.ERROR, "Accept error: " + e.getMessage());
+                    logListener.onLog(LogLevel.ERROR, null, null, 0, null, "Accept error: " + e.getMessage());
                 }
                 break;
             }
@@ -194,7 +198,7 @@ public class ProxyServer {
                     listener.onError("Blocked connection from " + clientIp);
                 }
                 if (logListener != null) {
-                    logListener.onLog(LogLevel.WARN, "Blocked connection from " + clientIp);
+                    logListener.onLog(LogLevel.WARN, clientIp, null, 0, null, "Blocked connection");
                 }
                 try { client.close(); } catch (IOException ignored) {}
                 continue;
@@ -208,6 +212,7 @@ public class ProxyServer {
     }
 
     private void handleClient(Socket client) {
+        String clientAddr = null;
         try {
             // Watchdog read timeout so dead connections don't block forever
             client.setSoTimeout(SOCKET_READ_TIMEOUT_MS);
@@ -217,25 +222,28 @@ public class ProxyServer {
 
             InputStream in = client.getInputStream();
             OutputStream out = client.getOutputStream();
-            String clientAddr = client.getInetAddress().getHostAddress();
+            clientAddr = client.getInetAddress().getHostAddress();
 
             // Peek at the first byte to detect the protocol.
             int first = in.read();
             if (first < 0) {
                 if (logListener != null) {
-                    logListener.onLog(LogLevel.WARN, "Client " + clientAddr + " disconnected before sending protocol bytes");
+                    logListener.onLog(LogLevel.WARN, clientAddr, null, 0, null,
+                            "Client disconnected before sending protocol bytes");
                 }
                 return;
             }
 
             if (first == 0x05) {
                 if (logListener != null) {
-                    logListener.onLog(LogLevel.INFO, "SOCKS5 connection from " + clientAddr);
+                    logListener.onLog(LogLevel.INFO, clientAddr, null, 0, "SOCKS5",
+                            "SOCKS5 connection established");
                 }
                 handleSocks5(client, in, out, first, clientAddr);
             } else {
                 if (logListener != null) {
-                    logListener.onLog(LogLevel.INFO, "HTTP CONNECT from " + clientAddr);
+                    logListener.onLog(LogLevel.INFO, clientAddr, null, 0, "HTTP",
+                            "HTTP CONNECT connection established");
                 }
                 handleHttpConnect(client, in, out, first, clientAddr);
             }
@@ -243,6 +251,9 @@ public class ProxyServer {
             // Read timeout — dead connection, silently close
         } catch (IOException ignored) {
         } finally {
+            if (listener != null) {
+                listener.onClientDisconnected(clientAddr);
+            }
             try { client.close(); } catch (IOException ignored) {}
         }
     }
@@ -324,14 +335,19 @@ public class ProxyServer {
             target.setTcpNoDelay(true);
             target.setSendBufferSize(SOCKET_BUFFER_SIZE);
             target.setReceiveBufferSize(SOCKET_BUFFER_SIZE);
+
+            // Record target host and log connection
             if (logListener != null) {
-                logListener.onLog(LogLevel.INFO, "SOCKS5 CONNECT " + clientAddr + " -> " + host + ":" + targetPort);
+                logListener.onLog(LogLevel.INFO, clientAddr, host, targetPort, "SOCKS5",
+                        "CONNECT " + host + ":" + targetPort);
             }
+
             sendSocks5Reply(out, 0x00, target.getLocalAddress(), target.getLocalPort());
             relay(client, target, clientAddr);
         } catch (IOException e) {
             if (logListener != null) {
-                logListener.onLog(LogLevel.ERROR, "SOCKS5 CONNECT failed " + clientAddr + " -> " + host + ":" + targetPort + ": " + e.getMessage());
+                logListener.onLog(LogLevel.ERROR, clientAddr, host, targetPort, "SOCKS5",
+                        "CONNECT failed: " + e.getMessage());
             }
             sendSocks5Reply(out, 0x04, null, 0);
             try { target.close(); } catch (IOException ignored) {}
@@ -362,9 +378,11 @@ public class ProxyServer {
 
         if (logListener != null) {
             if (ok) {
-                logListener.onLog(LogLevel.INFO, "SOCKS5 auth success for user '" + user + "'");
+                logListener.onLog(LogLevel.INFO, null, null, 0, null,
+                        "SOCKS5 auth success for user '" + user + "'");
             } else {
-                logListener.onLog(LogLevel.WARN, "SOCKS5 auth failed for user '" + user + "'");
+                logListener.onLog(LogLevel.WARN, null, null, 0, null,
+                        "SOCKS5 auth failed for user '" + user + "'");
             }
         }
 
@@ -472,9 +490,13 @@ public class ProxyServer {
             target.setTcpNoDelay(true);
             target.setSendBufferSize(SOCKET_BUFFER_SIZE);
             target.setReceiveBufferSize(SOCKET_BUFFER_SIZE);
+
+            // Record target host and log connection
             if (logListener != null) {
-                logListener.onLog(LogLevel.INFO, "HTTP CONNECT " + clientAddr + " -> " + host + ":" + targetPort);
+                logListener.onLog(LogLevel.INFO, clientAddr, host, targetPort, "HTTP",
+                        "CONNECT " + host + ":" + targetPort);
             }
+
             String ok = "HTTP/1.1 200 Connection established\r\n"
                     + "Proxy-Agent: ProxyNet\r\n"
                     + "\r\n";
@@ -483,7 +505,8 @@ public class ProxyServer {
             relay(client, target, clientAddr);
         } catch (IOException e) {
             if (logListener != null) {
-                logListener.onLog(LogLevel.ERROR, "HTTP CONNECT failed " + clientAddr + " -> " + host + ":" + targetPort + ": " + e.getMessage());
+                logListener.onLog(LogLevel.ERROR, clientAddr, host, targetPort, "HTTP",
+                        "CONNECT failed: " + e.getMessage());
             }
             String resp = "HTTP/1.1 502 Bad Gateway\r\n"
                     + "Content-Length: 0\r\n"
@@ -505,7 +528,7 @@ public class ProxyServer {
         }
         if (authHeader == null || !authHeader.regionMatches(true, 0, "Basic ", 0, 6)) {
             if (logListener != null) {
-                logListener.onLog(LogLevel.WARN, "HTTP CONNECT missing auth header");
+                logListener.onLog(LogLevel.WARN, null, null, 0, null, "HTTP CONNECT missing auth header");
             }
             return false;
         }
@@ -516,14 +539,14 @@ public class ProxyServer {
             decoded = new String(decodedBytes, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
             if (logListener != null) {
-                logListener.onLog(LogLevel.WARN, "HTTP CONNECT invalid auth header");
+                logListener.onLog(LogLevel.WARN, null, null, 0, null, "HTTP CONNECT invalid auth header");
             }
             return false;
         }
         int colon = decoded.indexOf(':');
         if (colon < 0) {
             if (logListener != null) {
-                logListener.onLog(LogLevel.WARN, "HTTP CONNECT malformed credentials");
+                logListener.onLog(LogLevel.WARN, null, null, 0, null, "HTTP CONNECT malformed credentials");
             }
             return false;
         }
@@ -533,9 +556,11 @@ public class ProxyServer {
                 && password != null && password.equals(pass);
         if (logListener != null) {
             if (ok) {
-                logListener.onLog(LogLevel.INFO, "HTTP CONNECT auth success for user '" + user + "'");
+                logListener.onLog(LogLevel.INFO, null, null, 0, null,
+                        "HTTP CONNECT auth success for user '" + user + "'");
             } else {
-                logListener.onLog(LogLevel.WARN, "HTTP CONNECT auth failed for user '" + user + "'");
+                logListener.onLog(LogLevel.WARN, null, null, 0, null,
+                        "HTTP CONNECT auth failed for user '" + user + "'");
             }
         }
         return ok;

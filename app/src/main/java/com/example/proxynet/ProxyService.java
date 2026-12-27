@@ -106,19 +106,17 @@ public class ProxyService extends Service implements ProxyServer.Listener, Proxy
         }
         if (enable) {
             if (!hasForegroundServicePermission()) {
-                // Cannot start foreground service on API 34+ without the permission.
-                // Start the proxy anyway but without foreground priority.
                 proxyServer.start();
+                proxyRunning = true;
+                seriesHandler.post(seriesRecorder);
+                rateHandler.post(rateRecorder);
+                updateForeground(false);
+                return;
+            }
+            proxyServer.start();
             proxyRunning = true;
             seriesHandler.post(seriesRecorder);
             rateHandler.post(rateRecorder);
-            updateForeground(false);
-            return;
-        }
-        proxyServer.start();
-        proxyRunning = true;
-        seriesHandler.post(seriesRecorder);
-        rateHandler.post(rateRecorder);
         } else {
             seriesHandler.removeCallbacks(seriesRecorder);
             rateHandler.removeCallbacks(rateRecorder);
@@ -162,7 +160,6 @@ public class ProxyService extends Service implements ProxyServer.Listener, Proxy
             try {
                 startForeground(FOREGROUND_ID, notification);
             } catch (SecurityException e) {
-                // Permission missing at runtime; continue without foreground.
                 proxyRunning = false;
             }
         } else {
@@ -180,6 +177,8 @@ public class ProxyService extends Service implements ProxyServer.Listener, Proxy
         return Formatter.formatIpAddress(ip);
     }
 
+    // ---- ProxyServer.Listener ----
+
     @Override
     public void onStarted(String bindIp, int port) {
         updateForeground(true);
@@ -194,6 +193,7 @@ public class ProxyService extends Service implements ProxyServer.Listener, Proxy
     public void onError(String message) {
         proxyRunning = false;
         seriesHandler.removeCallbacks(seriesRecorder);
+        rateHandler.removeCallbacks(rateRecorder);
         stopForeground(true);
     }
 
@@ -207,18 +207,34 @@ public class ProxyService extends Service implements ProxyServer.Listener, Proxy
     }
 
     @Override
+    public void onClientDisconnected(String clientAddress) {
+        StatsTracker.get().clientDisconnected(clientAddress);
+    }
+
+    // ---- ProxyServer.BytesListener ----
+
+    @Override
     public void onBytesSent(String clientAddress, long bytes) {
         StatsTracker.get().addBytesSent(clientAddress, bytes);
+        StatsTracker.get().recordPacket(clientAddress, true);
     }
 
     @Override
     public void onBytesReceived(String clientAddress, long bytes) {
         StatsTracker.get().addBytesReceived(clientAddress, bytes);
+        StatsTracker.get().recordPacket(clientAddress, false);
     }
 
+    // ---- ProxyServer.LogListener ----
+
     @Override
-    public void onLog(LogLevel level, String message) {
-        StatsTracker.get().log(level, message);
+    public void onLog(LogLevel level, String clientIp, String targetHost, int targetPort, String protocol, String message) {
+        StatsTracker.get().log(level, clientIp, targetHost, targetPort, protocol, message);
+
+        // Record target host access for stats
+        if (targetHost != null && !targetHost.isEmpty() && clientIp != null) {
+            StatsTracker.get().recordTargetHost(clientIp, targetHost, targetPort, protocol);
+        }
     }
 
     private void createNotificationChannel() {

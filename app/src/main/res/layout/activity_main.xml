@@ -354,18 +354,74 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/label_clients_connected"
+                            android:text="@string/label_packets"
                             android:textSize="11sp"
                             android:textColor="@color/text_muted"/>
 
                         <TextView
-                            android:id="@+id/dash_clients"
+                            android:id="@+id/dash_packets"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0"
                             android:textSize="20sp"
                             android:textStyle="bold"
-                            android:textColor="@color/primary"
+                            android:textColor="#8B5CF6"
+                            android:layout_marginTop="4dp"/>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:background="@drawable/card_background"
+                        android:padding="16dp"
+                        android:layout_marginLeft="8dp"
+                        android:elevation="2dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/label_connections"
+                            android:textSize="11sp"
+                            android:textColor="@color/text_muted"/>
+
+                        <TextView
+                            android:id="@+id/dash_connections"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            android:textColor="#F59E0B"
+                            android:layout_marginTop="4dp"/>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:background="@drawable/card_background"
+                        android:padding="16dp"
+                        android:layout_marginLeft="8dp"
+                        android:elevation="2dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/label_duration"
+                            android:textSize="11sp"
+                            android:textColor="@color/text_muted"/>
+
+                        <TextView
+                            android:id="@+id/dash_duration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0s"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            android:textColor="#10B981"
                             android:layout_marginTop="4dp"/>
                     </LinearLayout>
                 </LinearLayout>
@@ -447,6 +503,35 @@
                                 android:layout_marginTop="4dp"/>
                         </LinearLayout>
                     </LinearLayout>
+                </LinearLayout>
+
+                <!-- Top Targets Card -->
+                <LinearLayout
+                    android:id="@+id/card_top_targets"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/card_background"
+                    android:padding="16dp"
+                    android:layout_marginBottom="16dp"
+                    android:elevation="4dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/section_top_targets"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/primary_light"
+                        android:layout_marginBottom="12dp"/>
+
+                    <TextView
+                        android:id="@+id/dash_top_targets"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="No targets yet"
+                        android:textSize="13sp"
+                        android:textColor="@color/text_secondary"/>
                 </LinearLayout>
 
                 <!-- Floating Graph Card -->

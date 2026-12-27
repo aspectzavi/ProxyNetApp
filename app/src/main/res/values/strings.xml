@@ -58,6 +58,12 @@
     <string name="rate_upload">Upload</string>
     <string name="rate_download">Download</string>
 
+    <!-- Enhanced Stats -->
+    <string name="label_packets">Packets</string>
+    <string name="label_connections">Connections</string>
+    <string name="label_duration">Duration</string>
+    <string name="section_top_targets">Top Targets</string>
+
     <!-- About -->
     <string name="section_about_title">About ProxyNet</string>
     <string name="about_what_it_does">What it does:\nProxyNet turns your Android device into a SOCKS5 and HTTP CONNECT proxy server. Other devices on the same Wi-Fi network can route their internet traffic through your phone by connecting to your device IP address and the configured proxy port.</string>
