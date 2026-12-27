@@ -70,12 +70,16 @@ echo "[2/6] Linking resources and generating R.java..."
 echo "[3/6] Compiling Java sources..."
 R_FILE=$(find "$GEN_DIR" -name "R.java")
 echo "  R.java: $R_FILE"
+JAVA_FILES=""
+for f in $(find "$SRC_DIR/java" -name "*.java"); do
+    JAVA_FILES="$JAVA_FILES $f"
+done
 "$JAVAC" \
     --release 8 \
     -sourcepath "$SRC_DIR/java" \
     -cp "$ANDROID_JAR:$GEN_DIR" \
     -d "$CLASSES_DIR" \
-    "$JAVA_SRC" \
+    $JAVA_FILES \
     "$R_FILE"
 
 # Step 4: Convert class files to DEX with d8
